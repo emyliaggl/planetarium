@@ -72,7 +72,7 @@ export const OCEANS = [
     center: [-60, 90],
     radiusDeg: 35,
     area: '21 960 000 km²',
-    areaNote: 'Reconnu comme 5e océan par l'IHO en 2000',
+    areaNote: `Reconnu comme 5e océan par l'IHO en 2000`,
     avgDepth: '3 270 m',
     maxDepth: '7 236 m (fosse Sandwich du Sud)',
     avgTemp: '-2 °C à 10 °C',
