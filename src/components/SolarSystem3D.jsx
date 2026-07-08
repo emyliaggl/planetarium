@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import * as THREE from 'three'
 import { PLANETS } from '../data/planets'
+import {
+  createPlanetMaterial,
+  createSunMaterial,
+  createRingMaterial,
+  fixRingUVs,
+} from './textures'
+import { createRocket } from './Rocket3D'
+import { createAlienParty } from './Alien3D'
+import { createStarfield } from './Starfield3D'
+import { createAlienShipSquadron } from './AlienShip3D'
 
 // ============================================================================
 // Système solaire 3D (Three.js brut — pas de react-three-fiber pour garder un
@@ -15,6 +25,7 @@ import { PLANETS } from '../data/planets'
 
 export default function SolarSystem3D({
   onSelectPlanet,
+  onSelectAlien,
   selectedId,
   speed = 1,
   showOrbits = true,
@@ -22,6 +33,10 @@ export default function SolarSystem3D({
   const mountRef = useRef(null)
   const sceneRef = useRef(null)
   const planetMeshes = useRef([]) // [{ mesh, planet, group, glow, angle }]
+  const rocketRef = useRef(null)
+  const alienPartyRef = useRef(null) // { group, update, aliens }
+  const starfieldRef = useRef(null) // { points, update }
+  const shipSquadronRef = useRef(null) // { group, update, ships }
   const rafRef = useRef(0)
   const [hoveredId, setHoveredId] = useState(null)
   const hoveredIdRef = useRef(null)
@@ -64,9 +79,19 @@ export default function SolarSystem3D({
     sunLight.position.set(0, 0, 0)
     scene.add(sunLight)
 
-    // ----- Soleil -----
+    // ----- Champ d'étoiles 3D (profondeur + parallax au mouvement caméra) -----
+    const starfield = createStarfield({ count: 3000 })
+    scene.add(starfield.points)
+    starfieldRef.current = starfield
+
+    // ----- Escadrille de vaisseaux extraterrestres en patrouille -----
+    const squadron = createAlienShipSquadron({ count: 3 })
+    scene.add(squadron.group)
+    shipSquadronRef.current = squadron
+
+    // ----- Soleil (texture réelle) -----
     const sunGeo = new THREE.SphereGeometry(6, 64, 64)
-    const sunMat = new THREE.MeshBasicMaterial({ color: 0xfdb813 })
+    const sunMat = createSunMaterial()
     const sunMesh = new THREE.Mesh(sunGeo, sunMat)
     sunMesh.userData = { planetId: 'sun' }
     scene.add(sunMesh)
@@ -95,13 +120,7 @@ export default function SolarSystem3D({
 
       const radius = Math.max(0.2, planet.radius)
       const geo = new THREE.SphereGeometry(radius, 48, 48)
-      const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(planet.color),
-        emissive: new THREE.Color(planet.emissive || '#000'),
-        emissiveIntensity: 0.18,
-        roughness: 0.85,
-        metalness: 0.1,
-      })
+      const mat = createPlanetMaterial(planet)
       const mesh = new THREE.Mesh(geo, mat)
       mesh.position.x = planet.distance
       mesh.userData = { planetId: planet.id }
@@ -128,12 +147,20 @@ export default function SolarSystem3D({
       // Anneaux (Saturne / Uranus)
       if (planet.ringOuter) {
         const ringGeo = new THREE.RingGeometry(planet.ringInner, planet.ringOuter, 96)
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: planet.id === 'saturn' ? 0xd9c089 : 0x9fe8e3,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: planet.id === 'saturn' ? 0.75 : 0.35,
-        })
+        // Saturne : texture d'anneau réelle avec alpha + UV corrigés.
+        // Uranus : anneau fin stylisé (pas de texture dédiée).
+        let ringMat
+        if (planet.id === 'saturn') {
+          ringMat = createRingMaterial(0xffffff)
+          fixRingUVs(ringGeo, planet.ringInner, planet.ringOuter)
+        } else {
+          ringMat = new THREE.MeshBasicMaterial({
+            color: 0x9fe8e3,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.35,
+          })
+        }
         const ring = new THREE.Mesh(ringGeo, ringMat)
         ring.rotation.x = Math.PI / 2.2
         if (planet.id === 'uranus') ring.rotation.y = Math.PI / 2.3 // Uranus "couché"
@@ -162,6 +189,35 @@ export default function SolarSystem3D({
         baseScale: 1,
       })
     })
+
+    // ----- Fusée + astronaute en orbite terrestre -----
+    // distance 24 = juste au-delà de la Terre (22). La fusée est volontairement
+    // sur-dimensionnée pour rester visible de loin.
+    const rocket = createRocket()
+    rocket.group.scale.setScalar(1.4)
+    scene.add(rocket.group)
+    rocketRef.current = {
+      group: rocket.group,
+      update: rocket.update,
+      angle: 0,
+      distance: 24,
+    }
+
+    // ----- Martiens qui font la fête sur les anneaux de Saturne -----
+    // On attache le groupe d'aliens au mesh de Saturne pour qu'il suive la
+    // planète dans son orbite. Les aliens vivent dans le plan de l'anneau.
+    const saturn = planetMeshes.current.find((p) => p.planet.id === 'saturn')
+    if (saturn) {
+      const party = createAlienParty({
+        count: 3,
+        innerRadius: saturn.planet.ringInner,
+        outerRadius: saturn.planet.ringOuter,
+        color: 0x84cc16, // vert martien
+      })
+      party.group.rotation.x = Math.PI / 2.2 // aligné sur le plan de l'anneau
+      saturn.mesh.add(party.group) // attaché au mesh Saturne
+      alienPartyRef.current = party
+    }
 
     // ----- Contrôles caméra maison (orbit + zoom) -----
     const camState = {
@@ -272,6 +328,35 @@ export default function SolarSystem3D({
         p.baseScale += (target - p.baseScale) * 0.15
         p.mesh.scale.setScalar(p.baseScale)
       })
+
+      // --- Fusée : orbite autour de la Terre (distance 24), plus rapide ---
+      if (rocketRef.current) {
+        const r = rocketRef.current
+        r.angle += dt * 0.35 * speed
+        const t = clock.elapsedTime
+        r.group.position.set(
+          Math.cos(r.angle) * r.distance,
+          Math.sin(r.angle * 0.5) * 0.4, // légère oscillation verticale
+          Math.sin(r.angle) * r.distance,
+        )
+        r.group.rotation.y = -r.angle + Math.PI / 2 // pointe dans le sens du mouvement
+        r.update(dt, t)
+      }
+
+      // --- Martiens : animation de fête ---
+      if (alienPartyRef.current) {
+        alienPartyRef.current.update(clock.elapsedTime)
+      }
+
+      // --- Étoiles 3D : scintillement + rotation lente ---
+      if (starfieldRef.current) {
+        starfieldRef.current.update(clock.elapsedTime * 1000)
+      }
+
+      // --- Vaisseaux extraterrestres : patrouille orbitale ---
+      if (shipSquadronRef.current) {
+        shipSquadronRef.current.update(dt, clock.elapsedTime)
+      }
 
       renderer.render(scene, camera)
       rafRef.current = requestAnimationFrame(animate)

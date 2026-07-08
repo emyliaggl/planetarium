@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react'
 
 // ============================================================================
-// Écran de transition "warp" entre le système solaire et la Terre.
-// Effet de tunnel lumineux pendant ~1.8s pour masquer le montage de la carte.
+// Écran de transition "warp" entre le système solaire et une destination
+// (Terre/océans OU surface de combat d'une planète).
+//
+// Effet de tunnel lumineux pendant ~1.8s pour masquer le montage de la scène.
+// Le libellé s'adapte à la planète et au type d'atterrissage.
 // ============================================================================
 
-export default function ZoomTransition({ onDone }) {
+const PLANET_EMOJI = {
+  sun: '☀️', mercury: '☿️', venus: '♀️', earth: '🌍', mars: '🔴',
+  jupiter: '🟠', saturn: '🪐', uranus: '🔵', neptune: '🔷',
+}
+
+export default function ZoomTransition({ planet, dest = 'earth', onDone }) {
   const [phase, setPhase] = useState('warp') // warp -> fade -> done
 
   useEffect(() => {
@@ -16,6 +24,16 @@ export default function ZoomTransition({ onDone }) {
       clearTimeout(t2)
     }
   }, [onDone])
+
+  const emoji = (planet && PLANET_EMOJI[planet.id]) || '🚀'
+  const title =
+    dest === 'surface'
+      ? `Atterrissage sur ${planet?.name || 'la planète'}…`
+      : `Voyage vers ${planet?.name || 'la Terre'}…`
+  const subtitle =
+    dest === 'surface'
+      ? 'Préparation du module de combat'
+      : 'Chargement de la carte interactive'
 
   return (
     <div
@@ -49,11 +67,11 @@ export default function ZoomTransition({ onDone }) {
       </div>
 
       <div className="relative text-center animate-scale-in">
-        <div className="text-5xl mb-3 animate-float">🚀</div>
+        <div className="text-5xl mb-3 animate-float">{emoji}</div>
         <div className="font-display text-xl text-gradient font-semibold">
-          Voyage vers la Terre…
+          {title}
         </div>
-        <div className="text-xs text-gray-400 mt-1">Chargement de la carte interactive</div>
+        <div className="text-xs text-gray-400 mt-1">{subtitle}</div>
       </div>
 
       <style>{`

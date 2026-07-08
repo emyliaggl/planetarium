@@ -129,6 +129,79 @@
     animation: shimmer 1.8s linear infinite;
     border-radius: 8px;
   }
+
+  /* ---------- HUD FPS (SurfaceView) ---------- */
+  /* Barre générique (PV / surchauffe / reload) */
+  .hud-bar {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    border-radius: 99px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+  .hud-bar-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    transition: width 0.15s ease-out, background 0.2s ease;
+    box-shadow: 0 0 12px currentColor;
+  }
+}
+
+/* ---------- Crosshair (viseur FPS) ---------- */
+#crosshair {
+  width: 24px;
+  height: 24px;
+}
+#crosshair .ch-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+#crosshair .ch-line {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+#crosshair .ch-top,
+#crosshair .ch-bottom {
+  left: 50%;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+}
+#crosshair .ch-top {
+  top: 0;
+}
+#crosshair .ch-bottom {
+  bottom: 0;
+}
+#crosshair .ch-left,
+#crosshair .ch-right {
+  top: 50%;
+  width: 6px;
+  height: 2px;
+  margin-top: -1px;
+}
+#crosshair .ch-left {
+  left: 0;
+}
+#crosshair .ch-right {
+  right: 0;
+}
+
+/* Curseur masqué pendant le pointer-lock (sécurité) */
+canvas:focus {
+  outline: none;
 }
 
 /* ---------- Custom scrollbar ---------- */

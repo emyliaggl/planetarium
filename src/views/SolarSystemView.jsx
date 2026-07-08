@@ -5,11 +5,12 @@ import ControlPanel from '../components/ControlPanel'
 import { getPlanetById } from '../data/planets'
 
 // ============================================================================
-// Vue 1 : Système solaire. Gère la sélection de planète et la transition
-// vers la EarthView quand l'utilisateur demande le zoom Terre.
+// Vue 1 : Système solaire. Gère la sélection d'une planète et les transitions :
+//   - onZoomEarth(planet)     : vers la carte des océans (Terre uniquement)
+//   - onEnterSurface(planet)  : vers le niveau FPS de combat (toutes planètes)
 // ============================================================================
 
-export default function SolarSystemView({ onZoomEarth }) {
+export default function SolarSystemView({ onZoomEarth, onEnterSurface }) {
   const [selected, setSelected] = useState(null)
   const [speed, setSpeed] = useState(1)
   const [showOrbits, setShowOrbits] = useState(true)
@@ -50,6 +51,7 @@ export default function SolarSystemView({ onZoomEarth }) {
           planet={selectedPlanet}
           onClose={() => setSelected(null)}
           onZoomEarth={onZoomEarth}
+          onEnterSurface={onEnterSurface}
         />
       )}
     </div>

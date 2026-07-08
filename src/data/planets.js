@@ -32,6 +32,13 @@ export const PLANETS = [
       "L'étoile au centre de notre système. Une sphère de plasma si massive qu'elle représente 99,86 % de la masse totale du système solaire.",
     wikiTitle: 'Soleil',
     wikiLang: 'fr',
+    surface: {
+      // Soleil = naufrage sur une mer de plasma (le plus dur)
+      skyColor: '#3b0a02', groundColor: '#ff6b00', groundColor2: '#7a1500',
+      fogColor: '#5a1a00', fogDensity: 0.035, atmosphere: 'dense',
+      alienCount: 6, alienColor: '#fbbf24', alienSpeed: 3.2,
+      alienHealth: 35, alienDamage: 18, gravity: 18,
+    },
   },
   {
     id: 'mercury',
@@ -54,6 +61,13 @@ export const PLANETS = [
       "La plus petite planète et la plus proche du Soleil. Une amplitude thermique extrême car elle n'a quasi pas d'atmosphère.",
     wikiTitle: 'Mercure (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Mercure : roche grise criblée de cratères, pas d'atmosphère
+      skyColor: '#000000', groundColor: '#9c8b7a', groundColor2: '#4a3f34',
+      fogColor: '#1a1410', fogDensity: 0.008, atmosphere: 'none',
+      alienCount: 3, alienColor: '#d4c5a8', alienSpeed: 1.6,
+      alienHealth: 20, alienDamage: 10, gravity: 3.7,
+    },
   },
   {
     id: 'venus',
@@ -76,6 +90,13 @@ export const PLANETS = [
       "Surnommée la sœur de la Terre. Un effet de serre runaway en fait l'astre le plus chaud du système, malgré son éloignement de Mercure.",
     wikiTitle: 'Vénus (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Vénus : brouillard sulfurique dense, visibilité réduite
+      skyColor: '#c9a85a', groundColor: '#a8783a', groundColor2: '#5c3f1c',
+      fogColor: '#8a6a2a', fogDensity: 0.05, atmosphere: 'dense',
+      alienCount: 4, alienColor: '#e8b87a', alienSpeed: 2.0,
+      alienHealth: 25, alienDamage: 12, gravity: 8.87,
+    },
   },
   {
     id: 'earth',
@@ -99,7 +120,14 @@ export const PLANETS = [
       "Notre maison. La seule planète connue abritant la vie, avec de l'eau liquide en surface et une atmosphère riche en oxygène.",
     wikiTitle: 'Terre',
     wikiLang: 'fr',
-    canZoom: true, // déclenche la transition vers la "Earth View"
+    canZoom: true, // déclenche la transition vers la "Earth View" (océans)
+    surface: {
+      // Terre : herbe + ciel bleu (niveau combat, en plus de la carte océans)
+      skyColor: '#4a90d9', groundColor: '#4a7a3a', groundColor2: '#2a4a1a',
+      fogColor: '#6a9ad9', fogDensity: 0.012, atmosphere: 'thin',
+      alienCount: 4, alienColor: '#84cc16', alienSpeed: 2.2,
+      alienHealth: 25, alienDamage: 12, gravity: 9.81,
+    },
   },
   {
     id: 'mars',
@@ -122,6 +150,13 @@ export const PLANETS = [
       "La planète rouge. Cible privilégiée de l'exploration : rovers, hélicoptères et projets de colonisation à long terme.",
     wikiTitle: 'Mars (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Mars : poussière rouge, rochers, atmosphère ténue
+      skyColor: '#c9825a', groundColor: '#cd5c3c', groundColor2: '#5c2418',
+      fogColor: '#a85a3a', fogDensity: 0.018, atmosphere: 'thin',
+      alienCount: 4, alienColor: '#ff6b3c', alienSpeed: 2.4,
+      alienHealth: 28, alienDamage: 13, gravity: 3.71,
+    },
   },
   {
     id: 'jupiter',
@@ -144,6 +179,13 @@ export const PLANETS = [
       "La géante. Sa Grande Tache Rouge est une tempête plus large que la Terre, active depuis au moins 350 ans.",
     wikiTitle: 'Jupiter (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Jupiter : plateforme de nuages gazeux, gravité forte, couleurs rubanées
+      skyColor: '#d8a878', groundColor: '#c9966a', groundColor2: '#5c3f24',
+      fogColor: '#a87a4a', fogDensity: 0.025, atmosphere: 'gas',
+      alienCount: 5, alienColor: '#e3a060', alienSpeed: 2.8,
+      alienHealth: 30, alienDamage: 15, gravity: 24.79,
+    },
   },
   {
     id: 'saturn',
@@ -168,6 +210,13 @@ export const PLANETS = [
       "Célèbre pour ses anneaux spectaculaires faits de milliards de fragments de glace et de roche. Moins dense que l'eau.",
     wikiTitle: 'Saturne (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Saturne : nuages dorés, similaire à Jupiter mais plus clair
+      skyColor: '#e3c98f', groundColor: '#d8b87a', groundColor2: '#6b5a2f',
+      fogColor: '#c9a86a', fogDensity: 0.022, atmosphere: 'gas',
+      alienCount: 5, alienColor: '#fbbf24', alienSpeed: 2.6,
+      alienHealth: 30, alienDamage: 14, gravity: 10.44,
+    },
   },
   {
     id: 'uranus',
@@ -192,6 +241,13 @@ export const PLANETS = [
       "La planète couchée : son axe est incliné à 98°, elle roule sur le côté. Possède des anneaux fins et sombres.",
     wikiTitle: 'Uranus',
     wikiLang: 'fr',
+    surface: {
+      // Uranus : glace cyan, froid glacial, ambiance surnaturelle
+      skyColor: '#5fd8d3', groundColor: '#9fe8e3', groundColor2: '#2f6b66',
+      fogColor: '#7fd8d3', fogDensity: 0.016, atmosphere: 'gas',
+      alienCount: 5, alienColor: '#5fd8d3', alienSpeed: 2.7,
+      alienHealth: 32, alienDamage: 15, gravity: 8.69,
+    },
   },
   {
     id: 'neptune',
@@ -214,6 +270,13 @@ export const PLANETS = [
       "La plus éloignée et la plus venteuse : des rafales jusqu'à 2 100 km/h. Sa couleur bleue vient du méthane atmosphérique.",
     wikiTitle: 'Neptune (planète)',
     wikiLang: 'fr',
+    surface: {
+      // Neptune : bleu profond, tempêtes, le plus difficile des corps solides
+      skyColor: '#1a3a9a', groundColor: '#4166f5', groundColor2: '#1a2f7a',
+      fogColor: '#2a4fbf', fogDensity: 0.02, atmosphere: 'gas',
+      alienCount: 6, alienColor: '#4166f5', alienSpeed: 3.0,
+      alienHealth: 35, alienDamage: 16, gravity: 11.15,
+    },
   },
 ]
 

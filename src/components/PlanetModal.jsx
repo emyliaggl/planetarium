@@ -8,9 +8,10 @@ import { getEarth } from '../data/planets'
 // Wikipedia. Skeletons pendant le chargement.
 // ============================================================================
 
-export default function PlanetModal({ planet, onClose, onZoomEarth }) {
+export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurface }) {
   const { data, status, reload } = useWikiEnrich(planet)
   const isEarth = planet?.id === 'earth'
+  const hasSurface = Boolean(planet?.surface)
 
   // Echap pour fermer
   useEffect(() => {
@@ -101,15 +102,44 @@ export default function PlanetModal({ planet, onClose, onZoomEarth }) {
             {planet.moons !== undefined && <Stat label="Lunes" value={planet.moons} />}
           </div>
 
-          {/* Action Terre */}
-          {isEarth && (
-            <button
-              onClick={() => onZoomEarth?.(getEarth())}
-              className="mt-6 w-full btn-primary justify-center text-base py-3 glow-purple"
-            >
-              🌍 Explorer la Terre & ses océans
-              <span className="ml-1">→</span>
-            </button>
+          {/* Aperçu du niveau de surface (combat) */}
+          {hasSurface && (
+            <div className="mt-4 glass rounded-2xl p-4">
+              <div className="text-xs uppercase tracking-wider text-gray-400 mb-2">
+                ⚔ Niveau de surface · Menace extraterrestre
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-300">
+                <span>👽 Gardiens : <strong className="text-white">{planet.surface.alienCount}</strong></span>
+                <span>❤️ PV alien : <strong className="text-white">{planet.surface.alienHealth}</strong></span>
+                <span>⚡ Dégâts : <strong className="text-white">{planet.surface.alienDamage}</strong></span>
+                <span>🌡 Atmosphère : <strong className="text-white capitalize">{planet.surface.atmosphere}</strong></span>
+              </div>
+            </div>
+          )}
+
+          {/* Actions d'exploration */}
+          {hasSurface && (
+            <div className={`mt-6 flex flex-col gap-3 ${isEarth ? '' : ''}`}>
+              {/* Surface / combat : toutes les planètes qui ont un niveau surface */}
+              <button
+                onClick={() => onEnterSurface?.(planet)}
+                className="w-full btn-primary justify-center text-base py-3 glow-purple"
+              >
+                ⚔ Explorer la surface · Défense
+                <span className="ml-1">→</span>
+              </button>
+
+              {/* Terre : accès supplémentaire à la carte des océans */}
+              {isEarth && (
+                <button
+                  onClick={() => onZoomEarth?.(getEarth())}
+                  className="w-full btn-ghost justify-center text-base py-3"
+                >
+                  🌍 Explorer les océans
+                  <span className="ml-1">→</span>
+                </button>
+              )}
+            </div>
           )}
 
           {/* Lien Wikipedia + retry */}
