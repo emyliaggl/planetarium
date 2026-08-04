@@ -135,13 +135,23 @@ export function createHostileAlien({ color = 0x84cc16, maxHealth = 25, scale = 1
   hpBar.position.set(0, 1.75, 0)
   group.add(hpBar)
 
-  // --- État vivant ---
+  // --- État vivant / mort ---
+  const DEATH_FALL_DURATION = 0.55
   let isDead = false
   let flashTimer = 0
+  let deathProgress = 0 // 0..1 pendant la chute
+  let deathSide = 1 // tombe à gauche ou à droite
+  let restRotX = 0
+  let restRotZ = 0
+  let restRotY = 0
 
   // Animation d'ambiance : respiration + balancement. state change l'allure.
+  // Une fois mort : continue jusqu'à ce que la chute au sol soit terminée.
   const update = (dt, t, state = 'idle') => {
-    if (isDead) return
+    if (isDead) {
+      updateDeathFall(dt)
+      return
+    }
     const beat = state === 'chase' ? t * 8 : state === 'attack' ? t * 12 : t * 3
     // Respiration : le corps monte/descend
     group.position.y = (group.userData.baseY || 0) + Math.abs(Math.sin(beat)) * 0.08
@@ -165,20 +175,52 @@ export function createHostileAlien({ color = 0x84cc16, maxHealth = 25, scale = 1
     }
   }
 
+  const updateDeathFall = (dt) => {
+    if (deathProgress >= 1) return
+    deathProgress = Math.min(1, deathProgress + dt / DEATH_FALL_DURATION)
+    // Ease-out : chute rapide puis pose au sol
+    const p = 1 - (1 - deathProgress) ** 3
+    const baseY = group.userData.baseY || 0
+
+    // Bascule sur le côté + légère inclinaison vers l'arrière
+    group.rotation.x = restRotX + p * 0.35
+    group.rotation.z = restRotZ + deathSide * p * (Math.PI / 2)
+    group.rotation.y = restRotY
+
+    // Abaisse le pivot pour que le corps repose au sol (évite de flotter)
+    group.position.y = baseY + p * 0.2
+
+    // Bras qui s'écartent pendant la chute
+    leftArm.rotation.x = 0.5 + p * 0.8
+    rightArm.rotation.x = 0.5 + p * 0.8
+    leftArm.rotation.z = -0.35 - deathSide * p * 0.5
+    rightArm.rotation.z = 0.35 + deathSide * p * 0.5
+  }
+
   const setHealth = (ratio) => {
     hpBar.userData.setRatio(Math.max(0, Math.min(1, ratio)))
     // Invisibilité progressive quand très blessé
-    hpBar.visible = ratio < 1
+    hpBar.visible = ratio < 1 && !isDead
   }
 
   const hitFlash = () => {
+    if (isDead) return
     flashTimer = 0.15
   }
 
   const die = () => {
+    if (isDead) return
     isDead = true
-    // Animation de mort gérée par le moteur (on cache juste ici)
+    deathProgress = 0
+    deathSide = Math.random() < 0.5 ? -1 : 1
+    restRotX = group.rotation.x
+    restRotY = group.rotation.y
+    restRotZ = group.rotation.z
     hpBar.visible = false
+    // Yeux éteints
+    eyeMat.emissiveIntensity = 0
+    eyeMat.color.setHex(0x330000)
+    skinMat.emissiveIntensity = 0.05
   }
 
   return { group, update, setHealth, hitFlash, die, get isDead() { return isDead } }
