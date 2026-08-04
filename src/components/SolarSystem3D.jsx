@@ -40,11 +40,22 @@ export default function SolarSystem3D({
   const rafRef = useRef(0)
   const [hoveredId, setHoveredId] = useState(null)
   const hoveredIdRef = useRef(null)
+  // refs vivantes : la boucle d'animation est créée une seule fois (deps [])
+  const speedRef = useRef(speed)
+  const selectedIdRef = useRef(selectedId)
 
   // garde hoveredId accessible dans la boucle de rendu
   useEffect(() => {
     hoveredIdRef.current = hoveredId
   }, [hoveredId])
+
+  useEffect(() => {
+    speedRef.current = speed
+  }, [speed])
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId
+  }, [selectedId])
 
   const pointer = useRef({ x: 0, y: 0 })
 
@@ -309,18 +320,24 @@ export default function SolarSystem3D({
     dom.addEventListener('click', onClick)
 
     // ----- Animation loop -----
+    // speed/selectedId lus via refs pour réagir aux contrôles sans recréer la scène
     const clock = new THREE.Clock()
+    let simTime = 0
     const animate = () => {
       const dt = clock.getDelta()
-      sunMesh.rotation.y += 0.001 * speed
-      halo.material.rotation += 0.0008 * speed
+      const currentSpeed = speedRef.current
+      const scaledDt = dt * currentSpeed
+      simTime += scaledDt
+
+      sunMesh.rotation.y += 0.001 * currentSpeed
+      halo.material.rotation += 0.0008 * currentSpeed
 
       planetMeshes.current.forEach((p) => {
-        p.angle += dt * 0.1 * p.planet.orbitSpeed * speed
+        p.angle += scaledDt * 0.1 * p.planet.orbitSpeed
         const x = Math.cos(p.angle) * p.planet.distance
         const z = Math.sin(p.angle) * p.planet.distance
         p.mesh.position.set(x, 0, z)
-        p.mesh.rotation.y += p.planet.rotationSpeed * speed * 2
+        p.mesh.rotation.y += p.planet.rotationSpeed * currentSpeed * 2
 
         // scale doux au survol/sélection
         const active = hoveredIdRef.current === p.planet.id || selectedIdRef.current === p.planet.id
@@ -332,30 +349,29 @@ export default function SolarSystem3D({
       // --- Fusée : orbite autour de la Terre (distance 24), plus rapide ---
       if (rocketRef.current) {
         const r = rocketRef.current
-        r.angle += dt * 0.35 * speed
-        const t = clock.elapsedTime
+        r.angle += scaledDt * 0.35
         r.group.position.set(
           Math.cos(r.angle) * r.distance,
           Math.sin(r.angle * 0.5) * 0.4, // légère oscillation verticale
           Math.sin(r.angle) * r.distance,
         )
         r.group.rotation.y = -r.angle + Math.PI / 2 // pointe dans le sens du mouvement
-        r.update(dt, t)
+        r.update(scaledDt, simTime)
       }
 
       // --- Martiens : animation de fête ---
       if (alienPartyRef.current) {
-        alienPartyRef.current.update(clock.elapsedTime)
+        alienPartyRef.current.update(simTime)
       }
 
       // --- Étoiles 3D : scintillement + rotation lente ---
       if (starfieldRef.current) {
-        starfieldRef.current.update(clock.elapsedTime * 1000)
+        starfieldRef.current.update(simTime * 1000)
       }
 
       // --- Vaisseaux extraterrestres : patrouille orbitale ---
       if (shipSquadronRef.current) {
-        shipSquadronRef.current.update(dt, clock.elapsedTime)
+        shipSquadronRef.current.update(scaledDt, simTime)
       }
 
       renderer.render(scene, camera)
@@ -394,12 +410,6 @@ export default function SolarSystem3D({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // références vivantes pour la boucle sans recréer la scène
-  const selectedIdRef = useRef(selectedId)
-  useEffect(() => {
-    selectedIdRef.current = selectedId
-  }, [selectedId])
 
   // Masquer/afficher les orbites
   useEffect(() => {
