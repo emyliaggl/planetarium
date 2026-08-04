@@ -26,7 +26,7 @@ import { createFPSWeapon } from '../components/FPSWeapon'
 
 const PLAYER_MAX_HP = 100
 const MAG_SIZE = 10
-const RELOAD_TIME = 1.5 // secondes
+const RELOAD_TIME = 0.7 // secondes
 const AMMO_PER_DROP = 3
 const DETECT_RADIUS = 25
 const ATTACK_RANGE = 2.2
@@ -43,7 +43,7 @@ export default function SurfaceView({ planet, onBack }) {
   const [hud, setHud] = useState({
     hp: PLAYER_MAX_HP,
     ammo: MAG_SIZE,
-    reserve: 30,
+    reserve: 50,
     reloading: false,
     reloadProgress: 0,
     aliensLeft: 0,
@@ -201,7 +201,7 @@ export default function SurfaceView({ planet, onBack }) {
     const player = {
       hp: PLAYER_MAX_HP,
       ammo: MAG_SIZE,
-      reserve: 30,
+      reserve: 50,
       reloading: false,
       reloadStart: 0,
       lastHit: -999,
@@ -244,10 +244,12 @@ export default function SurfaceView({ planet, onBack }) {
     // ----- Tir -----
     const raycaster = new THREE.Raycaster()
     const laserTracers = [] // { mesh, life }
+    // Même horloge pour démarrer et terminer le reload (éviter performance.now vs clock)
+    const nowSec = () => performance.now() / 1000
     const tryReload = () => {
       if (player.reloading || player.ammo === MAG_SIZE || player.reserve <= 0) return
       player.reloading = true
-      player.reloadStart = performance.now() / 1000
+      player.reloadStart = nowSec()
     }
     const finishReload = () => {
       const needed = MAG_SIZE - player.ammo
@@ -340,7 +342,7 @@ export default function SurfaceView({ planet, onBack }) {
 
       if (gameStateRef.current === 'playing') {
         // --- Recharge en cours ? ---
-        if (player.reloading && t - player.reloadStart >= RELOAD_TIME) finishReload()
+        if (player.reloading && nowSec() - player.reloadStart >= RELOAD_TIME) finishReload()
 
         // --- Mouvement joueur ---
         updatePlayerMovement(dt)
@@ -374,9 +376,9 @@ export default function SurfaceView({ planet, onBack }) {
       // --- Arme : animation (recul + flash) ---
       weapon.update(dt)
 
-      // --- Aliens : animation d'ambiance (même après victoire/défaite) ---
+      // --- Aliens : ambiance + chute au sol si morts ---
       aliens.forEach((a) => {
-        if (!a.isDead) a.update(dt, t, a.state)
+        a.update(dt, t, a.state)
       })
 
       // --- Tracers laser : fade ---
@@ -405,7 +407,7 @@ export default function SurfaceView({ planet, onBack }) {
           reserve: player.reserve,
           reloading: player.reloading,
           reloadProgress: player.reloading
-            ? Math.min(1, (t - player.reloadStart) / RELOAD_TIME)
+            ? Math.min(1, (nowSec() - player.reloadStart) / RELOAD_TIME)
             : 0,
           aliensLeft: aliens.filter((a) => !a.isDead).length,
           aliensKilled: aliens.filter((a) => a.isDead).length,
