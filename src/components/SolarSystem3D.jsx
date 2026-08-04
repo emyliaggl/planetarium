@@ -91,7 +91,7 @@ export default function SolarSystem3D({
     scene.add(sunLight)
 
     // ----- Champ d'étoiles 3D (profondeur + parallax au mouvement caméra) -----
-    const starfield = createStarfield({ count: 3000 })
+    const starfield = createStarfield()
     scene.add(starfield.points)
     starfieldRef.current = starfield
 
@@ -364,7 +364,7 @@ export default function SolarSystem3D({
         alienPartyRef.current.update(simTime)
       }
 
-      // --- Étoiles 3D : scintillement + rotation lente ---
+      // --- Étoiles 3D : dérive + scintillement ---
       if (starfieldRef.current) {
         starfieldRef.current.update(simTime * 1000)
       }

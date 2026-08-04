@@ -46,7 +46,7 @@ export default function App() {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-space-deep">
       {/* Fond cosmique permanent (derrière les vues) */}
-      <Starfield density={1} />
+      <Starfield density={0.7} />
 
       {/* Contenu selon la vue */}
       <div className="relative w-full h-full">
