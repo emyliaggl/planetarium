@@ -33,6 +33,8 @@ const MAP = [
   { id: 'neptune', src: '2k_neptune.jpg', dst: 'neptune.jpg' },
   // Anneau de Saturne (alpha, donc PNG)
   { id: 'saturn_ring', src: '2k_saturn_ring_alpha.png', dst: 'saturn_ring.png' },
+  // Lune de la Terre (seule texture lunaire fournie par SSS)
+  { id: 'moon', src: '2k_moon.jpg', dst: 'moon.jpg' },
 ]
 
 mkdirSync(OUT_DIR, { recursive: true })

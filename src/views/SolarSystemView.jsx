@@ -3,11 +3,13 @@ import SolarSystem3D from '../components/SolarSystem3D'
 import PlanetModal from '../components/PlanetModal'
 import ControlPanel from '../components/ControlPanel'
 import { getPlanetById } from '../data/planets'
+import { getMoonById } from '../data/moons'
 
 // ============================================================================
-// Vue 1 : Système solaire. Gère la sélection d'une planète et les transitions :
+// Vue 1 : Système solaire. Gère la sélection d'une planète / lune et les
+// transitions :
 //   - onZoomEarth(planet)     : vers la carte des océans (Terre uniquement)
-//   - onEnterSurface(planet)  : vers le niveau FPS de combat (toutes planètes)
+//   - onEnterSurface(planet)  : vers le niveau FPS de combat (planètes)
 // ============================================================================
 
 export default function SolarSystemView({ onZoomEarth, onEnterSurface }) {
@@ -16,7 +18,9 @@ export default function SolarSystemView({ onZoomEarth, onEnterSurface }) {
   const [showOrbits, setShowOrbits] = useState(true)
   const [paused, setPaused] = useState(false)
 
-  const selectedPlanet = selected ? getPlanetById(selected) : null
+  const selectedBody = selected
+    ? getPlanetById(selected) || getMoonById(selected) || null
+    : null
 
   return (
     <div className="relative w-full h-full">
@@ -33,7 +37,7 @@ export default function SolarSystemView({ onZoomEarth, onEnterSurface }) {
           Mon Planétarium
         </h1>
         <p className="text-xs sm:text-sm text-gray-400 mt-1 tracking-wide">
-          Cliquez sur une planète pour explorer · glissez pour pivoter · molette pour zoomer
+          Cliquez sur une planète ou une lune · glissez pour pivoter · molette pour zoomer
         </p>
       </header>
 
@@ -46,9 +50,9 @@ export default function SolarSystemView({ onZoomEarth, onEnterSurface }) {
         setPaused={setPaused}
       />
 
-      {selectedPlanet && (
+      {selectedBody && (
         <PlanetModal
-          planet={selectedPlanet}
+          planet={selectedBody}
           onClose={() => setSelected(null)}
           onZoomEarth={onZoomEarth}
           onEnterSurface={onEnterSurface}

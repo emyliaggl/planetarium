@@ -54,6 +54,39 @@ export function createPlanetMaterial(planet) {
   }
 }
 
+/** Ids de lunes pour lesquels une texture existe dans /public/textures/. */
+const MOON_TEXTURE_IDS = new Set(['moon'])
+
+/**
+ * Matériau d'une lune : texture si disponible, sinon couleur réaliste.
+ *
+ * @param {object} moon - Entrée de moons.js (id, color, emissive)
+ * @returns {THREE.MeshStandardMaterial}
+ */
+export function createMoonMaterial(moon) {
+  const emissive = new THREE.Color(moon.emissive || '#444444')
+
+  if (MOON_TEXTURE_IDS.has(moon.id)) {
+    const texture = loadOnce(`/textures/${moon.id}.jpg`)
+    return new THREE.MeshStandardMaterial({
+      map: texture,
+      color: 0xffffff,
+      emissive,
+      emissiveIntensity: 0.45,
+      roughness: 0.75,
+      metalness: 0.05,
+    })
+  }
+
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color(moon.color || '#cccccc'),
+    emissive,
+    emissiveIntensity: 0.5,
+    roughness: 0.7,
+    metalness: 0.05,
+  })
+}
+
 /**
  * Matériau du Soleil : émissif total (MeshBasicMaterial car il émet sa lumière).
  */
