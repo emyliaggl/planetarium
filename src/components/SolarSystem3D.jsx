@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { PLANETS } from '../data/planets'
+import { getMoonsByPlanetId } from '../data/moons'
 import {
   createPlanetMaterial,
   createSunMaterial,
@@ -11,12 +12,15 @@ import { createRocket } from './Rocket3D'
 import { createAlienParty } from './Alien3D'
 import { createStarfield } from './Starfield3D'
 import { createAlienShipSquadron } from './AlienShip3D'
+import { createMoon } from './Moon3D'
 
 // ============================================================================
 // Système solaire 3D (Three.js brut — pas de react-three-fiber pour garder un
 // bundle maîtrisé et un contrôle fin des perfs).
 //
 // - Soleil + 8 planètes en orbites compressées
+// - Lunes majeures en orbite autour de leur planète (pivot séparé = pas de
+//   spin hérité de la rotation planétaire)
 // - Anneaux pour Saturne & Uranus
 // - Survol = surbrillance + scale doux ; clic = ouverture modale
 // - Raycaster sur la planète pour le clic (tolérance généreuse)
@@ -32,19 +36,20 @@ export default function SolarSystem3D({
 }) {
   const mountRef = useRef(null)
   const sceneRef = useRef(null)
-  const planetMeshes = useRef([]) // [{ mesh, planet, group, glow, angle }]
+  const planetMeshes = useRef([]) // [{ mesh, planet, group, glow, angle, moonsPivot }]
+  const moonMeshes = useRef([]) // [{ mesh, moon, angle }]
   const rocketRef = useRef(null)
   const alienPartyRef = useRef(null) // { group, update, aliens }
   const starfieldRef = useRef(null) // { points, update }
   const shipSquadronRef = useRef(null) // { group, update, ships }
   const rafRef = useRef(0)
-  const [hoveredId, setHoveredId] = useState(null)
+  const [hoveredLabel, setHoveredLabel] = useState(null) // { id, name }
   const hoveredIdRef = useRef(null)
 
   // garde hoveredId accessible dans la boucle de rendu
   useEffect(() => {
-    hoveredIdRef.current = hoveredId
-  }, [hoveredId])
+    hoveredIdRef.current = hoveredLabel?.id ?? null
+  }, [hoveredLabel])
 
   const pointer = useRef({ x: 0, y: 0 })
 
@@ -110,8 +115,9 @@ export default function SolarSystem3D({
     halo.scale.set(34, 34, 1)
     scene.add(halo)
 
-    // ----- Planètes -----
+    // ----- Planètes + lunes -----
     planetMeshes.current = []
+    moonMeshes.current = []
     const orbitRings = []
 
     PLANETS.filter((p) => p.id !== 'sun').forEach((planet) => {
@@ -167,6 +173,34 @@ export default function SolarSystem3D({
         mesh.add(ring)
       }
 
+      // Pivot des lunes : suit la position de la planète, PAS sa rotation.
+      // (sinon les lunes tourneraient avec le spin de la planète)
+      const moonsPivot = new THREE.Group()
+      scene.add(moonsPivot)
+      // Uranus "couché" : ses lunes orbitent dans le plan équatorial incliné
+      if (planet.id === 'uranus') {
+        moonsPivot.rotation.z = Math.PI / 2.05
+      }
+
+      const planetMoons = getMoonsByPlanetId(planet.id)
+      planetMoons.forEach((moonData) => {
+        const { mesh: moonMesh, moon } = createMoon(moonData)
+        const startAngle = Math.random() * Math.PI * 2
+        const dist = moon.distance
+        const incl = moon.inclination ?? 0
+        moonMesh.position.set(
+          Math.cos(startAngle) * dist,
+          Math.sin(startAngle) * dist * incl,
+          Math.sin(startAngle) * dist,
+        )
+        moonsPivot.add(moonMesh)
+        moonMeshes.current.push({
+          mesh: moonMesh,
+          moon,
+          angle: startAngle,
+        })
+      })
+
       // Anneau-orbite (fil de fer très discret)
       const orbitGeo = new THREE.RingGeometry(planet.distance - 0.05, planet.distance + 0.05, 128)
       const orbitMat = new THREE.MeshBasicMaterial({
@@ -185,6 +219,7 @@ export default function SolarSystem3D({
         planet,
         group,
         glow,
+        moonsPivot,
         angle: Math.random() * Math.PI * 2,
         baseScale: 1,
       })
@@ -209,12 +244,24 @@ export default function SolarSystem3D({
     const saturn = planetMeshes.current.find((p) => p.planet.id === 'saturn')
     if (saturn) {
       const party = createAlienParty({
-        count: 3,
+        count: 4,
         innerRadius: saturn.planet.ringInner,
         outerRadius: saturn.planet.ringOuter,
         color: 0x84cc16, // vert martien
       })
-      party.group.rotation.x = Math.PI / 2.2 // aligné sur le plan de l'anneau
+      const ringTilt = Math.PI / 2.2
+      party.group.userData.ringTilt = ringTilt
+      party.group.rotation.x = ringTilt // positions dans le plan de l'anneau
+      // Compense le tilt du groupe : sans ça aliens / boombox sont couchés à plat.
+      // Stocké dans baseRotX pour que l'anim de danse le préserve.
+      party.aliens.forEach((alien) => {
+        alien.group.userData.baseRotX = -ringTilt
+        alien.group.rotation.x = -ringTilt
+      })
+      if (party.boomSlot) {
+        party.boomSlot.userData.baseRotX = -ringTilt
+        party.boomSlot.rotation.x = -ringTilt
+      }
       saturn.mesh.add(party.group) // attaché au mesh Saturne
       alienPartyRef.current = party
     }
@@ -282,7 +329,11 @@ export default function SolarSystem3D({
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(ndc, camera)
-      const targets = [sunMesh, ...planetMeshes.current.map((p) => p.mesh)]
+      const targets = [
+        sunMesh,
+        ...planetMeshes.current.map((p) => p.mesh),
+        ...moonMeshes.current.map((m) => m.mesh),
+      ]
       const hits = raycaster.intersectObjects(targets, false)
       return hits[0] || null
     }
@@ -290,19 +341,33 @@ export default function SolarSystem3D({
     const onPointerMove = (e) => {
       pointer.current = { x: e.clientX, y: e.clientY }
       const hit = getIntersect(e.clientX, e.clientY)
-      const id = hit?.object?.userData?.planetId || null
-      if (id !== hoveredIdRef.current) {
-        hoveredIdRef.current = id
-        setHoveredId(id)
-        dom.style.cursor = id ? 'pointer' : 'grab'
+      const ud = hit?.object?.userData
+      let next = null
+      if (ud?.planetId) {
+        next = {
+          id: ud.planetId,
+          name: PLANETS.find((p) => p.id === ud.planetId)?.name ?? ud.planetId,
+        }
+      } else if (ud?.moonId) {
+        next = { id: ud.moonId, name: ud.moonName || ud.moonId }
+      }
+      const nextId = next?.id ?? null
+      if (nextId !== hoveredIdRef.current) {
+        hoveredIdRef.current = nextId
+        setHoveredLabel(next)
+        dom.style.cursor = next ? 'pointer' : 'grab'
       }
     }
     const onClick = (e) => {
       // évite qu'un drag court déclenche un clic
       if (isDragging) return
       const hit = getIntersect(e.clientX, e.clientY)
-      if (hit?.object?.userData?.planetId) {
-        onSelectPlanet?.(hit.object.userData.planetId)
+      const ud = hit?.object?.userData
+      if (ud?.planetId) {
+        onSelectPlanet?.(ud.planetId)
+      } else if (ud?.moonId) {
+        // Clic sur une lune → fiche lune (image + Wikipedia, sans surface)
+        onSelectPlanet?.(ud.moonId)
       }
     }
     dom.addEventListener('pointermove', onPointerMove)
@@ -322,11 +387,29 @@ export default function SolarSystem3D({
         p.mesh.position.set(x, 0, z)
         p.mesh.rotation.y += p.planet.rotationSpeed * speed * 2
 
+        // Les lunes suivent la planète sans hériter de sa rotation
+        if (p.moonsPivot) {
+          p.moonsPivot.position.set(x, 0, z)
+        }
+
         // scale doux au survol/sélection
         const active = hoveredIdRef.current === p.planet.id || selectedIdRef.current === p.planet.id
         const target = active ? 1.35 : 1
         p.baseScale += (target - p.baseScale) * 0.15
         p.mesh.scale.setScalar(p.baseScale)
+      })
+
+      // --- Lunes : orbites autour de leur planète hôte ---
+      moonMeshes.current.forEach((m) => {
+        m.angle += scaledDt * 0.35 * m.moon.orbitSpeed
+        const dist = m.moon.distance
+        const incl = m.moon.inclination ?? 0
+        m.mesh.position.set(
+          Math.cos(m.angle) * dist,
+          Math.sin(m.angle) * dist * incl,
+          Math.sin(m.angle) * dist,
+        )
+        m.mesh.rotation.y += m.moon.rotationSpeed * currentSpeed * 2
       })
 
       // --- Fusée : orbite autour de la Terre (distance 24), plus rapide ---
@@ -415,12 +498,12 @@ export default function SolarSystem3D({
   return (
     <div className="relative w-full h-full">
       <div ref={mountRef} className="absolute inset-0" />
-      {hoveredId && (
+      {hoveredLabel && (
         <div
           className="pointer-events-none fixed z-30 px-3 py-1.5 rounded-full glass text-sm font-medium text-white -translate-x-1/2 -translate-y-8 transition-opacity"
           style={{ left: pointer.current.x, top: pointer.current.y }}
         >
-          {PLANETS.find((p) => p.id === hoveredId)?.name}
+          {hoveredLabel.name}
         </div>
       )}
     </div>

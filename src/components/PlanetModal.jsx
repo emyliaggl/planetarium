@@ -1,17 +1,22 @@
 import { useEffect } from 'react'
 import { useWikiEnrich } from '../hooks/useWikiEnrich'
-import { getEarth } from '../data/planets'
+import { getEarth, getPlanetById } from '../data/planets'
+import { hasMoonTexture } from '../data/moons'
 
 // ============================================================================
-// Modale glassmorphism d'une planète.
+// Modale glassmorphism d'une planète ou d'une lune.
 // Affiche les données bundled immédiatement, puis enrichit le récit avec
 // Wikipedia. Skeletons pendant le chargement.
+//
+// Lunes (kind === 'moon') : image + wiki uniquement — pas d'exploration surface.
 // ============================================================================
 
 export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurface }) {
   const { data, status, reload } = useWikiEnrich(planet)
-  const isEarth = planet?.id === 'earth'
-  const hasSurface = Boolean(planet?.surface)
+  const isMoon = planet?.kind === 'moon' || Boolean(planet?.parentId)
+  const isEarth = !isMoon && planet?.id === 'earth'
+  const hasSurface = !isMoon && Boolean(planet?.surface)
+  const parentPlanet = isMoon ? getPlanetById(planet.parentId) : null
 
   // Echap pour fermer
   useEffect(() => {
@@ -32,6 +37,11 @@ export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurfa
   const usingFallback = status === 'fallback'
   const narrative = data?.narrative || planet.blurb
 
+  // Image bandeau : photo Wiki (lunes) > texture locale > dégradé couleur
+  const localTexture =
+    !isMoon || hasMoonTexture(planet.id) ? `/textures/${planet.id}.jpg` : null
+  const bannerImage = data?.wiki?.thumbnail || localTexture
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
@@ -45,26 +55,37 @@ export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurfa
         className="relative glass-strong rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Bandeau couleur */}
+        {/* Bandeau image */}
         <div
-          className="relative h-32 sm:h-40 overflow-hidden rounded-t-3xl"
+          className="relative h-36 sm:h-48 overflow-hidden rounded-t-3xl"
           style={{
-            background: `radial-gradient(ellipse at 30% 30%, ${planet.color}, ${planet.emissive || '#000'} 70%)`,
+            backgroundColor: planet.emissive || '#0a0a12',
+            backgroundImage: bannerImage
+              ? `url(${bannerImage})`
+              : `radial-gradient(ellipse at 30% 30%, ${planet.color}, ${planet.emissive || '#000'} 70%)`,
+            backgroundSize: 'cover',
+            backgroundPosition: '50% 45%',
           }}
         >
-          <div className="absolute inset-0 opacity-40 mix-blend-screen"
-               style={{ background: 'radial-gradient(circle at 70% 60%, rgba(255,255,255,0.4), transparent 40%)' }} />
+          <div
+            className="absolute inset-0 mix-blend-soft-light opacity-50"
+            style={{
+              background: `radial-gradient(ellipse at 30% 20%, ${planet.color}, transparent 65%)`,
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/25" />
+
           <button
             onClick={onClose}
             aria-label="Fermer"
-            className="absolute top-4 right-4 w-9 h-9 rounded-full glass flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition"
+            className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full glass flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition"
           >
             ✕
           </button>
 
-          {/* Pastille type */}
-          <span className="absolute bottom-4 left-5 px-3 py-1 rounded-full text-xs font-medium glass text-white/90">
+          <span className="absolute bottom-4 left-5 z-10 px-3 py-1 rounded-full text-xs font-medium glass text-white/90">
             {planet.type}
+            {parentPlanet ? ` · ${parentPlanet.name}` : ''}
           </span>
         </div>
 
@@ -92,54 +113,68 @@ export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurfa
             )}
           </div>
 
-          {/* Grille de chiffres clés */}
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <Stat label="Diamètre" value={fmtNum(planet.diameterKm) + ' km'} />
-            <Stat label="Gravité" value={planet.gravity ? planet.gravity + ' m/s²' : '—'} />
-            <Stat label="Masse" value={planet.massKg} />
-            <Stat label="Température" value={planet.temperature} />
-            <Stat label="Jour (rotation)" value={planet.dayLength} />
-            {planet.moons !== undefined && <Stat label="Lunes" value={planet.moons} />}
-          </div>
-
-          {/* Aperçu du niveau de surface (combat) */}
-          {hasSurface && (
-            <div className="mt-4 glass rounded-2xl p-4">
-              <div className="text-xs uppercase tracking-wider text-gray-400 mb-2">
-                ⚔ Niveau de surface · Menace extraterrestre
+          {/* Stats + surface : planètes uniquement */}
+          {!isMoon && (
+            <>
+              <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <Stat label="Diamètre" value={fmtNum(planet.diameterKm) + ' km'} />
+                <Stat label="Gravité" value={planet.gravity ? planet.gravity + ' m/s²' : '—'} />
+                <Stat label="Masse" value={planet.massKg} />
+                <Stat label="Température" value={planet.temperature} />
+                <Stat label="Jour (rotation)" value={planet.dayLength} />
+                {planet.moons !== undefined && <Stat label="Lunes" value={planet.moons} />}
               </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-300">
-                <span>👽 Gardiens : <strong className="text-white">{planet.surface.alienCount}</strong></span>
-                <span>❤️ PV alien : <strong className="text-white">{planet.surface.alienHealth}</strong></span>
-                <span>⚡ Dégâts : <strong className="text-white">{planet.surface.alienDamage}</strong></span>
-                <span>🌡 Atmosphère : <strong className="text-white capitalize">{planet.surface.atmosphere}</strong></span>
-              </div>
-            </div>
-          )}
 
-          {/* Actions d'exploration */}
-          {hasSurface && (
-            <div className={`mt-6 flex flex-col gap-3 ${isEarth ? '' : ''}`}>
-              {/* Surface / combat : toutes les planètes qui ont un niveau surface */}
-              <button
-                onClick={() => onEnterSurface?.(planet)}
-                className="w-full btn-primary justify-center text-base py-3 glow-purple"
-              >
-                ⚔ Explorer la surface · Défense
-                <span className="ml-1">→</span>
-              </button>
-
-              {/* Terre : accès supplémentaire à la carte des océans */}
-              {isEarth && (
-                <button
-                  onClick={() => onZoomEarth?.(getEarth())}
-                  className="w-full btn-ghost justify-center text-base py-3"
-                >
-                  🌍 Explorer les océans
-                  <span className="ml-1">→</span>
-                </button>
+              {hasSurface && (
+                <div className="mt-4 glass rounded-2xl p-4">
+                  <div className="text-xs uppercase tracking-wider text-gray-400 mb-2">
+                    ⚔ Niveau de surface · Menace extraterrestre
+                  </div>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-300">
+                    <span>
+                      👽 Gardiens :{' '}
+                      <strong className="text-white">{planet.surface.alienCount}</strong>
+                    </span>
+                    <span>
+                      ❤️ PV alien :{' '}
+                      <strong className="text-white">{planet.surface.alienHealth}</strong>
+                    </span>
+                    <span>
+                      ⚡ Dégâts :{' '}
+                      <strong className="text-white">{planet.surface.alienDamage}</strong>
+                    </span>
+                    <span>
+                      🌡 Atmosphère :{' '}
+                      <strong className="text-white capitalize">
+                        {planet.surface.atmosphere}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
               )}
-            </div>
+
+              {hasSurface && (
+                <div className="mt-6 flex flex-col gap-3">
+                  <button
+                    onClick={() => onEnterSurface?.(planet)}
+                    className="w-full btn-primary justify-center text-base py-3 glow-purple"
+                  >
+                    ⚔ Explorer la surface · Défense
+                    <span className="ml-1">→</span>
+                  </button>
+
+                  {isEarth && (
+                    <button
+                      onClick={() => onZoomEarth?.(getEarth())}
+                      className="w-full btn-ghost justify-center text-base py-3"
+                    >
+                      🌍 Explorer les océans
+                      <span className="ml-1">→</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {/* Lien Wikipedia + retry */}
@@ -151,7 +186,7 @@ export default function PlanetModal({ planet, onClose, onZoomEarth, onEnterSurfa
                 rel="noopener noreferrer"
                 className="text-nebula-purple hover:text-nebula-pink transition inline-flex items-center gap-1"
               >
-                Lire l'article complet sur Wikipedia ↗
+                Lire l&apos;article complet sur Wikipedia ↗
               </a>
             ) : (
               <span />
